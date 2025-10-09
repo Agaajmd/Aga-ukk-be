@@ -1,0 +1,98 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id       Int     @id @default(autoincrement())
+  name     String
+  email    String  @unique
+  password String
+  phone    String
+  role     Role
+
+  kos      Kos[]       @relation("OwnerKos")
+  reviews  Review[]
+  books    Book[]
+}
+
+model Kos {
+  id              Int      @id @default(autoincrement())
+  userId          Int
+  name            String
+  address         String
+  price_per_month Float
+  gender          Gender
+
+  user            User           @relation("OwnerKos", fields: [userId], references: [id])
+  images          KosImage[]
+  facilities      KosFacility[]
+  reviews         Review[]
+  books           Book[]
+}
+
+model KosImage {
+  id     Int    @id @default(autoincrement())
+  kosId  Int
+  file   String
+
+  kos    Kos    @relation(fields: [kosId], references: [id])
+}
+
+model KosFacility {
+  id        Int    @id @default(autoincrement())
+  kosId     Int
+  facility  String
+
+  kos       Kos    @relation(fields: [kosId], references: [id])
+}
+
+model Review {
+  id       Int    @id @default(autoincrement())
+  kosId    Int
+  userId   Int
+  comment  String
+  reply    String?
+
+  kos      Kos    @relation(fields: [kosId], references: [id])
+  user     User   @relation(fields: [userId], references: [id])
+}
+
+model Book {
+  id         Int      @id @default(autoincrement())
+  kosId      Int
+  userId     Int
+  start_date DateTime
+  end_date   DateTime
+  status     BookingStatus
+
+  kos        Kos      @relation(fields: [kosId], references: [id])
+  user       User     @relation(fields: [userId], references: [id])
+}
+
+enum Role {
+  OWNER
+  SOCIETY
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  ALL
+}
+
+enum BookingStatus {
+  PENDING
+  ACCEPT
+  REJECT
+}
