@@ -24,10 +24,10 @@ const upload = multer({ storage })
 
 const router = express.Router()
 
-// Public
-router.get('/', authMiddleware, allowRoles('OWNER', 'USER'), getAllKos)
-router.get('/filter',authMiddleware, allowRoles('OWNER', 'USER'), getKosByGender)
-router.get('/:id', authMiddleware, allowRoles('OWNER', 'USER'),getKosById)
+// Public GET endpoints (no auth required)
+router.get('/', getAllKos)
+router.get('/filter', getKosByGender)
+router.get('/:id', getKosById)
 
 // Private (OWNER only)
 router.post('/', authMiddleware, allowRoles('OWNER'), upload.array('images'), createKos)

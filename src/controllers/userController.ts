@@ -61,13 +61,14 @@ export const loginUser = async (req: Request, res: Response) => {
         }
 
         // Buat token
+        const secret = process.env.JWT_SECRET || 'rahasia_super_aman'
         const token = jwt.sign(
             {
                 id: user.id,
                 email: user.email,
                 role: user.role
             },
-            process.env.JWT_SECRET as string,
+            secret,
             { expiresIn: '2d' }
         )
 

@@ -9,18 +9,20 @@ export const createReview = async (req: Request, res: Response) => {
         const user = (req as any).user
         const { kosId, comment } = req.body
 
-        if (!kosId || !comment) {
-            return res.status(400).json({ message: 'Isi kosId dan komentar' })
+        // Validasi input
+        const kosIdNum = Number(kosId)
+        if (!kosId || Number.isNaN(kosIdNum) || !comment || String(comment).trim() === '') {
+            return res.status(400).json({ message: 'Isi kosId (number) dan comment (tidak boleh kosong)' })
         }
 
-        const kos = await prisma.kos.findUnique({ where: { id: kosId } })
+        const kos = await prisma.kos.findUnique({ where: { id: kosIdNum } })
         if (!kos) return res.status(404).json({ message: 'Kos tidak ditemukan' })
 
         const review = await prisma.review.create({
             data: {
-                kosId,
+                kosId: kosIdNum,
                 userId: user.id,
-                comment
+                comment: String(comment).trim()
             }
         })
 

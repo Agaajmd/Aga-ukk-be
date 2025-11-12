@@ -12,6 +12,7 @@ const router = Router()
 
 router.post('/', authMiddleware, allowRoles('OWNER'), addFacility)
 router.put('/:id', authMiddleware, allowRoles('OWNER'), updateFacility);
+// Public access to list facilities for a kos
 router.get('/:id', getFacilitiesByKos)
 router.delete('/:id', authMiddleware, allowRoles('OWNER'), deleteFacility)
 

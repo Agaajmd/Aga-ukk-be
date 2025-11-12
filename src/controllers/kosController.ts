@@ -100,7 +100,12 @@ export const updateKos = async (req: Request, res: Response) => {
 
         const updatedKos = await prisma.kos.update({
             where: { id: Number(id) },
-            data: { name, address, price_per_month, gender }
+            data: {
+                name,
+                address,
+                price_per_month: price_per_month !== undefined ? Number(price_per_month) : kos.price_per_month,
+                gender
+            }
         })
 
         res.json({ message: 'Kos berhasil diperbarui', kos: updatedKos })

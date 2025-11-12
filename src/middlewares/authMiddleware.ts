@@ -15,11 +15,8 @@ export const authMiddleware = (req: AuthRequest, res: Response, next: NextFuncti
     const token = authHeader.split(' ')[1]
 
     try {
-        const secret = process.env.JWT_SECRET
-        if (!secret) {
-            throw new Error('JWT_SECRET not set in environment')
-        }
-
+        // Gunakan fallback yang sama dengan authController agar token tervalidasi
+        const secret = process.env.JWT_SECRET || 'rahasia_super_aman'
         const decoded = jwt.verify(token, secret)
         req.user = decoded
         next()
