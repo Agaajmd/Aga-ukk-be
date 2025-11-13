@@ -158,10 +158,18 @@ export const getUserById = async (req: Request, res: Response) => {
     }
 };
 
+// Update Profile (SOCIETY & OWNER) - Update data diri sendiri
 export const updateUser = async (req: Request, res: Response) => {
     try {
         const userLogin = (req as any).user; // dari authMiddleware
         const { name, email, password, phone } = req.body;
+
+        // Validasi: minimal 1 field harus diisi
+        if (!name && !email && !password && !phone) {
+            return res.status(400).json({ 
+                message: "Minimal 1 field harus diisi (name, email, password, atau phone)" 
+            });
+        }
 
         // Cari user dari token
         const existingUser = await prisma.user.findUnique({
@@ -171,9 +179,22 @@ export const updateUser = async (req: Request, res: Response) => {
             return res.status(404).json({ message: "User tidak ditemukan" });
         }
 
+        // Cek email baru jika diubah (tidak boleh sama dengan email user lain)
+        if (email && email !== existingUser.email) {
+            const emailExists = await prisma.user.findUnique({
+                where: { email }
+            });
+            if (emailExists) {
+                return res.status(400).json({ message: "Email sudah digunakan oleh user lain" });
+            }
+        }
+
         // Hash password jika diubah
         let hashedPassword = existingUser.password;
         if (password) {
+            if (password.length < 6) {
+                return res.status(400).json({ message: "Password minimal 6 karakter" });
+            }
             hashedPassword = await bcrypt.hash(password, 10);
         }
 
@@ -190,10 +211,10 @@ export const updateUser = async (req: Request, res: Response) => {
         });
 
         res.status(200).json({
-            message: "User berhasil diperbarui",
+            message: "Profil berhasil diperbarui",
             user: updatedUser,
         });
     } catch (error) {
-        res.status(500).json({ message: "Gagal update user", error });
+        res.status(500).json({ message: "Gagal update profil", error });
     }
 };

@@ -8,6 +8,39 @@ function formatRupiah(amount: number): string {
     return 'Rp' + amount.toLocaleString('id-ID');
 }
 
+function getBaseUrl(req: Request): string {
+    // e.g. http://localhost:3000
+    const proto = (req.headers['x-forwarded-proto'] as string) || req.protocol
+    const host = req.get('host')
+    return `${proto}://${host}`
+}
+
+function normalizeImagePath(file: string): string {
+    if (!file) return ''
+    // Ensure path like /images/filename.ext
+    if (file.startsWith('/images/')) return file
+    if (file.startsWith('images/')) return `/${file}`
+    // Sometimes only filename was stored
+    return `/images/${file}`
+}
+
+function withImageUrls(req: Request, kos: any) {
+    const base = getBaseUrl(req)
+    const images = (kos.images || []).map((img: any) => {
+        const path = normalizeImagePath(img.file)
+        return {
+            ...img,
+            file: path,
+            url: `${base}${path}`
+        }
+    })
+
+    return {
+        ...kos,
+        images
+    }
+}
+
 // CREATE KOS
 export const createKos = async (req: Request, res: Response) => {
     const { name, address, price_per_month, gender } = req.body
@@ -47,16 +80,19 @@ export const createKos = async (req: Request, res: Response) => {
 }
 
 // GET ALL KOS
-export const getAllKos = async (_req: Request, res: Response) => {
+export const getAllKos = async (req: Request, res: Response) => {
     try {
         const kosList = await prisma.kos.findMany({
             include: { user: true, images: true, facilities: true, reviews: true }
         });
 
-        const formattedKosList = kosList.map(kos => ({
-            ...kos,
-            price_per_month: formatRupiah(kos.price_per_month)
-        }));
+        const formattedKosList = kosList.map(k => {
+            const withImgs = withImageUrls(req, k)
+            return {
+                ...withImgs,
+                price_per_month: formatRupiah(k.price_per_month)
+            }
+        })
 
         res.json(formattedKosList);
     } catch (error) {
@@ -76,10 +112,11 @@ export const getKosById = async (req: Request, res: Response) => {
 
         if (!kos) return res.status(404).json({ message: 'Kos tidak ditemukan' });
 
+        const withImgs = withImageUrls(req, kos)
         const formattedKos = {
-            ...kos,
+            ...withImgs,
             price_per_month: formatRupiah(kos.price_per_month)
-        };
+        }
 
         res.json(formattedKos);
     } catch (error) {
@@ -163,7 +200,15 @@ export const getKosByGender = async (req: Request, res: Response) => {
             return res.status(404).json({ message: `Tidak ada kos dengan gender "${genderEnum}".` });
         }
 
-        res.status(200).json({ kos: kosList });
+        const formatted = kosList.map(k => {
+            const withImgs = withImageUrls(req, k)
+            return {
+                ...withImgs,
+                price_per_month: formatRupiah(k.price_per_month)
+            }
+        })
+
+        res.status(200).json({ kos: formatted });
     } catch (error) {
         res.status(500).json({ message: 'Gagal mengambil data kos', error });
     }
@@ -179,14 +224,16 @@ export const uploadKosImage = async (req: Request, res: Response) => {
         if (!kos) return res.status(404).json({ message: 'Kos tidak ditemukan' })
         if (kos.userId !== userId) return res.status(403).json({ message: 'Bukan pemilik kos ini' })
 
+        const storedPath = file?.filename ? normalizeImagePath(file.filename) : 'no-image.png'
         const image = await prisma.kosImage.create({
             data: {
                 kosId,
-                file: file?.filename || 'no-image.png'
+                file: storedPath
             }
         })
 
-        res.status(201).json({ message: 'Gambar berhasil diunggah', image })
+        const withUrl = withImageUrls(req, { images: [image] })
+        res.status(201).json({ message: 'Gambar berhasil diunggah', image: withUrl.images[0] })
     } catch (error) {
         res.status(500).json({ message: 'Gagal upload gambar', error })
     }
@@ -198,7 +245,11 @@ export const getKosImages = async (req: Request, res: Response) => {
         const images = await prisma.kosImage.findMany({
             where: { kosId: Number(id) }
         });
-        res.json({ message: 'Berhasil mengambil gambar', images });
+        const withUrls = (images || []).map(img => {
+            const path = normalizeImagePath(img.file)
+            return { ...img, file: path, url: `${getBaseUrl(req)}${path}` }
+        })
+        res.json({ message: 'Berhasil mengambil gambar', images: withUrls });
     } catch (error) {
         res.status(500).json({ message: 'Gagal mengambil gambar', error });
     }
